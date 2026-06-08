@@ -1,9 +1,22 @@
+//
+// StepPersonal.js — Step 1: Contact Information
+//
+// Collects the user's name, email, and phone number.
+// I chose to separate the phone country code from the phone number input because:
+//   1. Users in different countries have different dial codes — combining them in one
+//      field leads to ambiguous input (is "1" a country code or the start of the number?).
+//   2. A dropdown for the country code lets us display flags for quick visual recognition,
+//      which is especially helpful for international users.
+// The form uses the useForm hook for validation, and only shows errors after the user
+// has interacted with each field (blur-based validation) to avoid overwhelming them.
+
 import React from 'react';
 import { Field, Input, Button } from './UI';
 import { useForm } from '../hooks/useForm';
 import { validators, formatPhone } from '../utils/validation';
 
-// country dial codes for the phone dropdown
+// Country dial codes for the phone dropdown. Exported so StepReview can look up
+// the dial code when displaying the user's phone number with its country prefix.
 export const PHONE_CODES = [
   { code: 'US', dial: '+1', flag: '\u{1F1FA}\u{1F1F8}', name: 'United States' },
   { code: 'GB', dial: '+44', flag: '\u{1F1EC}\u{1F1E7}', name: 'United Kingdom' },
@@ -27,30 +40,45 @@ export const PHONE_CODES = [
   { code: 'NG', dial: '+234', flag: '\u{1F1F3}\u{1F1EC}', name: 'Nigeria' },
 ];
 
+// Validation rules for each field. Each field maps to an array of validator
+// functions that run in order — the first error wins. This lets us chain
+// validators (e.g., required + format check) without duplicating logic.
 const RULES = {
   firstName: [validators.required],
   lastName: [validators.required],
-  email: [validators.email],
-  phone: [validators.phone],
+  email: [validators.email],      // email validator already checks for empty
+  phone: [validators.phone],      // phone validator already checks for empty
 };
 
+// Props:
+//   - data: previously entered values (null on first visit, populated when navigating back)
+//   - onNext: callback with form values when the user clicks "Continue"
 export function StepPersonal({ data, onNext }) {
+  // If `data` exists (user came back to this step), pre-populate the form with
+  // their previous answers. Otherwise start with empty fields.
+  // Default phoneCode is 'LB' (Lebanon) — the app was built for an AUB project context.
   const { values, errors, touched, setValue, setFieldTouched, validate } = useForm(
     data || { firstName: '', lastName: '', email: '', phoneCode: 'LB', phone: '' },
     RULES
   );
 
-  // form submit works with both Enter key and button click
+  // Prevents the default HTML form submission (which would reload the page),
+  // runs full validation on all fields, and only calls onNext if everything passes.
+  // Using a <form> with onSubmit (instead of just a button onClick) means the
+  // Enter key also submits — better keyboard accessibility.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (validate()) onNext(values);
   };
 
-  // auto-format phone with spaces as user types
+  // Wraps setValue to auto-format the phone number as the user types.
+  // "71123456" becomes "71 123 456" — makes long numbers easier to read and verify.
   const handlePhone = (name, raw) => {
     setValue(name, formatPhone(raw));
   };
 
+  // Look up the selected country object to display its flag and dial code
+  // in the custom dropdown display. Falls back to the first country if not found.
   const selectedCountry = PHONE_CODES.find(c => c.code === values.phoneCode) || PHONE_CODES[0];
 
   return (

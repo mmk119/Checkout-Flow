@@ -1,9 +1,21 @@
+//
+// UI.js — Shared, reusable UI components
+//
+// All form-level and layout primitives live here. I centralized them in one file
+// (instead of one file per component) because they're small, tightly related, and
+// always used together — splitting them would just add import overhead without
+// improving organization. They're designed to be "dumb" components: they receive
+// all state via props and delegate all logic to the parent, making them reusable
+// across every step of the checkout flow.
+
 import React from 'react';
 
-// Field - wraps every form field with its label, validation state, and messages.
-// three visual states: neutral (default), error (red), valid (green).
-// errors only appear after the user has interacted with the field,
-// and valid fields get a reassuring checkmark next to the label
+// Field — wraps every form input with its label, validation state, and messages.
+// Three visual states: neutral (default), error (red border + message), valid (green check).
+// Errors only appear after `touched` is true (the user has interacted with the field),
+// preventing a wall of red errors when the page first loads.
+// The valid checkmark next to the label gives positive reinforcement as the user
+// fills out the form correctly — a small UX detail that builds confidence.
 export function Field({ label, error, touched, hint, children, required, name }) {
   const hasError = error && touched;
   const isValid = touched && !error;
@@ -38,8 +50,13 @@ export function Field({ label, error, touched, hint, children, required, name })
 }
 
 
-// Input - standard text input with suffix support, error/valid styling,
-// and all the aria attributes for screen readers
+// Input — standard text input with optional suffix icon (e.g., card brand logo),
+// error/valid visual styling, and full ARIA support for screen readers.
+// I used onChange(name, value) instead of onChange(event) because it saves every
+// consumer from writing `e => setValue(e.target.name, e.target.value)` — the name
+// is already known, so passing it directly simplifies the parent's code.
+// aria-invalid and aria-describedby link the input to its error message for
+// assistive technology, meeting WCAG 2.1 form error identification requirements.
 export function Input({ name, value, onChange, onBlur, placeholder, type = 'text',
   autoComplete, inputMode, maxLength, error, touched, suffix, ...rest }) {
   return (
@@ -66,8 +83,12 @@ export function Input({ name, value, onChange, onBlur, placeholder, type = 'text
 }
 
 
-// Button - primary = solid accent, ghost = outlined.
-// swaps text for a spinner during loading so the size stays stable
+// Button — two variants: "primary" (solid accent color, main CTA) and "ghost" (outlined,
+// for secondary actions like "Back"). Supports a loading state that replaces the label
+// with an animated spinner while keeping the button the same size — this avoids layout
+// shifts during payment processing. aria-busy communicates the loading state to screen readers.
+// I defaulted type to 'button' (not 'submit') so buttons inside forms don't accidentally
+// trigger submission unless explicitly set to type="submit".
 export function Button({ children, onClick, type = 'button', variant = 'primary',
   loading, disabled, fullWidth, icon }) {
   return (
@@ -95,7 +116,14 @@ export function Button({ children, onClick, type = 'button', variant = 'primary'
 }
 
 
-// Step Indicator - shows checkout progress, done steps get a checkmark, active pulses
+// StepIndicator — horizontal progress bar showing the user where they are in checkout.
+// Each step dot has three states: "done" (checkmark, clickable color), "active" (pulsing
+// dot, current step), or "pending" (muted, future step). Connecting lines between dots
+// fill in as steps complete, giving a clear sense of progress.
+// I chose a numbered dot + label design (instead of just labels or just dots) because:
+//   1. Numbers communicate sequence — the user knows step 2 comes after step 1.
+//   2. The checkmark replacement on completed steps gives satisfying visual feedback.
+//   3. aria-current="step" tells screen readers which step is active.
 export function StepIndicator({ steps, current }) {
   return (
     <nav className="steps" aria-label="Checkout progress">
@@ -129,7 +157,10 @@ export function StepIndicator({ steps, current }) {
 }
 
 
-// Card Type Icons - tiny SVGs for each card brand
+// CardTypeIcon — small SVG logos for Visa, Mastercard, Amex, and Discover.
+// Used both in the payment badges row (showing accepted cards) and as the
+// suffix icon inside the card number input field (confirming detected brand).
+// Inline SVGs instead of images avoid network requests and render crisply at any size.
 export function CardTypeIcon({ type }) {
   const icons = {
     visa: (
@@ -164,7 +195,17 @@ export function CardTypeIcon({ type }) {
 }
 
 
-// Credit Card Preview - live-updating visual card that flips for CVV
+// CreditCardPreview — a 3D-flipping credit card that updates live as the user types.
+// The front shows card number, holder name, expiry, and the detected card brand.
+// When isFlipped=true (CVV field is focused), a CSS 3D transform flips it to show
+// the back with the CVV value — mimicking the physical experience of flipping a card.
+// I chose to include this because:
+//   1. It gives users instant visual confirmation that their input is being captured correctly.
+//   2. The card brand gradient changes based on detectCardType(), reinforcing that
+//      the system recognized their card type.
+//   3. The flip animation for CVV teaches users where to find the code on their physical card.
+// The entire component is aria-hidden since it's a visual enhancement — the actual
+// form inputs are the accessible interface.
 export function CreditCardPreview({ cardNumber, cardName, expiry, cvv, cardType, isFlipped }) {
   const gradients = {
     visa: 'linear-gradient(135deg, #1a1f71, #3b47b0)',
@@ -218,7 +259,14 @@ export function CreditCardPreview({ cardNumber, cardName, expiry, cvv, cardType,
 }
 
 
-// Confetti - celebration particles on successful order
+// Confetti — celebration particles that rain down on the success screen.
+// 50 randomly-sized, colored, and positioned pieces animate from top to bottom
+// using CSS keyframes. Each piece gets a random delay, duration, and rotation
+// so the effect looks organic rather than synchronized.
+// I added this because completing a purchase is a moment worth celebrating —
+// micro-animations like confetti trigger positive emotions and make the experience
+// memorable, which encourages repeat purchases. aria-hidden ensures screen readers
+// skip the purely decorative elements.
 export function Confetti() {
   const palette = ['#635bff', '#3ecf8e', '#f7b731', '#e25c4b', '#45aaf2', '#a55eea'];
   const pieces = Array.from({ length: 50 }, (_, i) => ({

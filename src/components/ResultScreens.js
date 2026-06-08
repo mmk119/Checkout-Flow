@@ -1,8 +1,21 @@
+//
+// ResultScreens.js — Success and Failure screens
+//
+// These are the terminal states of the checkout flow, shown after the payment
+// API responds. I separated them into their own file (instead of putting them
+// in App.js or individual files) because they share the same layout structure
+// and neither has complex logic — keeping them together makes the pattern obvious.
+
 import React, { useState } from 'react';
 import { Button, Confetti } from './UI';
 
+// Shown when the payment succeeds (step 4).
+// Displays a confirmation with the user's name, email, and a generated order number.
 export function StepSuccess({ orderData, onReset }) {
-  // useState so the order number stays stable across re-renders
+  // Generate the order number once using a lazy initializer. Without useState,
+  // Math.random() would produce a new number on every re-render, which would
+  // be confusing if the user saw the number change while on this screen.
+  // .toString(36) converts to base-36 (0-9 + a-z) for a compact alphanumeric ID.
   const [orderNumber] = useState(
     () => `ORD-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
   );
@@ -54,6 +67,11 @@ export function StepSuccess({ orderData, onReset }) {
 }
 
 
+// Shown when the payment fails (step 5).
+// Provides two actions: "Try Again" (goes back to the payment form with data preserved)
+// and "Start Over" (resets the entire flow). I chose to list common failure reasons
+// rather than showing a generic error because specific guidance reduces user anxiety
+// and helps them self-resolve the issue without contacting support.
 export function StepFailure({ onRetry, onReset }) {
   return (
     <div className="result-screen result-screen--failure" aria-labelledby="failure-title">

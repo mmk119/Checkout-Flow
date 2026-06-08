@@ -1,5 +1,17 @@
+//
+// OrderSummary.js — Sidebar order breakdown
+//
+// Displays the items in the cart, a promo code section, and a price breakdown.
+// I chose to use hardcoded product data (ORDER_ITEMS, SHIPPING, TAX_RATE) because
+// this is a checkout flow demo — in production, these would come from a cart API.
+// The component supports a `compact` mode (just the total) for use in tight spaces,
+// and a full mode with item list, promo codes, and trust badges.
+
 import React, { useState } from 'react';
 
+// Inline SVG product illustrations instead of image URLs. This avoids external
+// asset dependencies and loading states — the icons render instantly and scale
+// to any size without pixelation.
 const ProductImages = {
   turtleneck: (
     <svg viewBox="0 0 48 48" fill="none">
@@ -31,16 +43,29 @@ const ProductImages = {
   ),
 };
 
+// Mock cart data. Each item has a unique id, display info, quantity, unit price,
+// and a key into ProductImages for its illustration.
 const ORDER_ITEMS = [
   { id: 1, name: 'Merino Wool Turtleneck', variant: 'Ivory / M', qty: 1, price: 148, image: 'turtleneck' },
   { id: 2, name: 'Tailored Linen Trousers', variant: 'Sand / 32', qty: 1, price: 210, image: 'trousers' },
   { id: 3, name: 'Leather Card Holder', variant: 'Cognac', qty: 2, price: 65, image: 'cardHolder' },
 ];
 
+// Flat shipping rate and tax percentage. Kept as constants at module level so they
+// can be imported by other components (e.g., StepReview, App) that need to compute
+// the total independently.
 const SHIPPING = 12;
 const TAX_RATE = 0.08;
 
+// The main order summary component.
+// `compact` mode renders just the total line — used when space is tight.
+// Full mode shows the item list, promo code input, price breakdown, and trust badges.
+// I chose to manage promo code state locally (not in App) because it's purely a
+// display concern — the promo doesn't affect other steps or the checkout data model.
 export function OrderSummary({ compact = false }) {
+  // Promo code has 3 states: collapsed (promoOpen=false), open input, or applied.
+  // This tri-state approach avoids showing an empty input by default, keeping the
+  // summary clean until the user explicitly asks to enter a code.
   const [promoOpen, setPromoOpen] = useState(false);
   const [promoCode, setPromoCode] = useState('');
   const [promoStatus, setPromoStatus] = useState(null); // null | 'valid' | 'invalid'
@@ -48,12 +73,17 @@ export function OrderSummary({ compact = false }) {
   const subtotal = ORDER_ITEMS.reduce((sum, item) => sum + item.price * item.qty, 0);
   const tax = Math.round(subtotal * TAX_RATE * 100) / 100;
 
-  // "SAVE10" gives 10% off — hardcoded for the demo
+  // Hardcoded promo: "SAVE10" gives 10% off. In production this would hit an API.
+  // The discount is derived from promoStatus so it automatically resets to 0
+  // when the promo is removed.
   const discount = promoStatus === 'valid'
     ? Math.round(subtotal * 0.1 * 100) / 100
     : 0;
   const total = subtotal + SHIPPING + tax - discount;
 
+  // Validates the entered promo code (case-insensitive, trimmed).
+  // Sets promoStatus to 'valid' or 'invalid', which drives both the discount
+  // calculation above and the UI state (success badge vs. error message).
   const handleApplyPromo = () => {
     if (promoCode.trim().toUpperCase() === 'SAVE10') {
       setPromoStatus('valid');
@@ -169,6 +199,9 @@ export function OrderSummary({ compact = false }) {
   );
 }
 
+// Trust badges shown at the bottom of the order summary (SSL, returns, shipping).
+// These are purely visual reassurance elements — studies show trust indicators near
+// the order total reduce cart abandonment. Each badge is an icon + label pair.
 function TrustBadge({ icon, label }) {
   const svgs = {
     lock: <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="2" y="6" width="10" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.2"/><path d="M4.5 6V4.5a2.5 2.5 0 015 0V6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/></svg>,

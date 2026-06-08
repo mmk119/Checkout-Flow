@@ -1,16 +1,33 @@
+//
+// StepAddress.js — Step 2: Billing & Shipping Address
+//
+// Collects the user's billing address and optionally a separate shipping address.
+// I chose to use a "same as billing" checkbox (defaulting to checked) because most
+// users ship to their billing address — this avoids making them fill out the same
+// form twice. The checkbox toggles a second AddressForm on/off.
+//
+// Both addresses share the same field structure, so a reusable AddressForm component
+// is used with a prefix system ("billing_" / "shipping_") to namespace the field names.
+// This lets both address forms share a single useForm instance instead of requiring
+// two separate form states that would need to be manually coordinated.
+
 import React, { useState } from 'react';
 import { Field, Input, Button } from './UI';
 import { useForm } from '../hooks/useForm';
 import { validators } from '../utils/validation';
 
+// Base validation rules (without prefix). These get prefixed with "billing_" or
+// "shipping_" by the prefixRules() helper before being passed to useForm.
 const RULES = {
   address1: [validators.required],
   city: [validators.required],
   state: [validators.required],
-  zip: [validators.zip],
+  zip: [validators.zip],          // zip validator checks both presence and format
   country: [validators.required],
 };
 
+// Supported countries for the country dropdown. Exported so StepReview can look up
+// the full country name from the stored country code.
 export const COUNTRIES = [
   { code: 'US', name: 'United States' },
   { code: 'CA', name: 'Canada' },
@@ -22,6 +39,9 @@ export const COUNTRIES = [
   { code: 'OTHER', name: 'Other' },
 ];
 
+// Reusable address fieldset. The `prefix` parameter ("billing_" or "shipping_")
+// namespaces all field names so both addresses can coexist in a single form state
+// object without collisions (e.g., "billing_city" vs "shipping_city").
 function AddressForm({ prefix, values, errors, touched, setValue, setFieldTouched, title, autoFocusFirst }) {
   return (
     <fieldset className="address-form" aria-label={title}>
@@ -91,6 +111,8 @@ function AddressForm({ prefix, values, errors, touched, setValue, setFieldTouche
   );
 }
 
+// Generates an empty address object with all fields prefixed.
+// Used as the initial form state for both billing and shipping sections.
 function emptyAddress(prefix) {
   return {
     [`${prefix}address1`]: '', [`${prefix}address2`]: '',
@@ -99,6 +121,9 @@ function emptyAddress(prefix) {
   };
 }
 
+// Takes the base RULES object and adds a prefix to every key.
+// This transforms { address1: [...] } into { billing_address1: [...] },
+// letting useForm validate prefixed field names correctly.
 function prefixRules(prefix, rules) {
   return Object.fromEntries(
     Object.entries(rules).map(([key, val]) => [`${prefix}${key}`, val])
@@ -106,12 +131,18 @@ function prefixRules(prefix, rules) {
 }
 
 export function StepAddress({ data, onNext, onBack }) {
+  // Defaults to true — most users ship to their billing address.
+  // When unchecked, a second AddressForm appears and shipping fields are validated.
   const [sameAsBilling, setSameAsBilling] = useState(true);
 
+  // Dynamically compute validation rules based on whether shipping differs from billing.
+  // When sameAsBilling is true, we only validate billing fields — this way the user
+  // isn't blocked by validation errors on shipping fields they can't even see.
   const billingRules = prefixRules('billing_', RULES);
   const shippingRules = prefixRules('shipping_', RULES);
   const allRules = sameAsBilling ? billingRules : { ...billingRules, ...shippingRules };
 
+  // Pre-populate with previous data if the user navigated back, otherwise empty.
   const initial = data || { ...emptyAddress('billing_'), ...emptyAddress('shipping_') };
   const { values, errors, touched, setValue, setFieldTouched, validate } = useForm(initial, allRules);
 

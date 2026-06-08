@@ -1,8 +1,21 @@
+//
+// StepPayment.js — Step 4: Payment Details
+//
+// The final data-entry step before order submission.
+// Features an interactive credit card preview that updates live as the user types
+// and flips to show the back when the CVV field is focused. This gives immediate
+// visual feedback that helps users verify they're entering the right info, reducing
+// typos and failed payment attempts.
+// Card numbers are validated using the Luhn algorithm (see validation.js) and
+// auto-formatted with spaces every 4 digits for readability.
+
 import React, { useState } from 'react';
 import { Field, Input, Button, CardTypeIcon, CreditCardPreview } from './UI';
 import { useForm } from '../hooks/useForm';
 import { validators, formatCardNumber, formatExpiry, detectCardType } from '../utils/validation';
 
+// Validation rules for payment fields. cardNumber uses the Luhn checksum validator
+// which catches most typos before hitting the payment API.
 const RULES = {
   cardName: [validators.required],
   cardNumber: [validators.cardNumber],
@@ -10,19 +23,34 @@ const RULES = {
   cvv: [validators.cvv],
 };
 
+// Props:
+//   - data: previously entered card details (preserved if user goes back then returns)
+//   - onSubmit: callback that triggers the payment API call
+//   - onBack: navigates to the Review step
+//   - loading: true while the payment API is in-flight (disables form, shows spinner)
 export function StepPayment({ data, onSubmit, onBack, loading }) {
   const { values, errors, touched, setValue, setFieldTouched, validate } = useForm(
     data || { cardName: '', cardNumber: '', expiry: '', cvv: '' },
     RULES
   );
 
+  // Tracks whether the CVV input is focused. When true, the credit card preview
+  // flips to show the back of the card where the CVV is printed — mimicking
+  // the physical action of flipping a card to find the security code.
   const [cvvFocused, setCvvFocused] = useState(false);
+
+  // Detect the card brand (Visa, Mastercard, etc.) from the first few digits.
+  // This drives the card preview gradient color and highlights the matching
+  // card icon in the payment badges row.
   const cardType = detectCardType(values.cardNumber);
 
+  // Auto-format card number ("4111111111111111" -> "4111 1111 1111 1111")
+  // and expiry ("1225" -> "12/25") as the user types for better readability.
   const handleCardNumber = (name, raw) => setValue(name, formatCardNumber(raw));
   const handleExpiry = (name, raw) => setValue(name, formatExpiry(raw));
 
-  // form submit — works with Enter key or button click
+  // Guards against double-submission: if loading is true (API call in progress),
+  // the submit is ignored. This prevents duplicate charges.
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!loading && validate()) onSubmit(values);
